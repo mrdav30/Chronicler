@@ -180,22 +180,36 @@ public static class ChronicleGuard
             actualValue,
             message.GetFormattedText());
 
-    /// <summary>
-    /// Throws an <see cref="ArgumentOutOfRangeException"/> if a copy destination index is outside [0, length].
-    /// </summary>
-    /// <param name="index">A zero-based offset. The end position is allowed for an empty copy.</param>
-    /// <param name="length">The nonnegative number of elements in the destination.</param>
-    /// <param name="paramName">The argument name. Omission captures the call-site expression on supported compilers.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the index is outside [0, length].</exception>
+    /// <summary>Validates the starting offset of a copy into a destination.</summary>
+    /// <param name="offset">Zero-based destination offset. An empty copy may start at the end.</param>
+    /// <param name="length">The nonnegative destination length. A negative length admits no offset.</param>
+    /// <param name="paramName">The offset argument name. Omission captures the call-site expression on supported compilers.</param>
+    /// <remarks>Also check that the number of elements to copy fits in the remaining destination space.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The offset is negative or greater than <paramref name="length"/>. The exception reports the supplied offset.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void ThrowIfArrayIndexInvalid(
-        int index,
+    public static void ThrowIfCopyOffsetInvalid(
+        int offset,
         int length,
-        [CallerArgumentExpression(nameof(index))] string? paramName = null) =>
-        _ = (uint)index > (uint)length && ThrowArgumentOutOfRangeException(
-            NormalizeParamName(paramName),
-            index,
-            "Array index is out of range.");
+        [CallerArgumentExpression(nameof(offset))] string? paramName = null)
+    {
+        if (offset < 0 || offset > length)
+            ThrowArgumentOutOfRangeException(NormalizeParamName(paramName), offset, "Array index is out of range.");
+    }
+
+    /// <summary>Validates an index used to access an existing element.</summary>
+    /// <param name="index">Zero-based element index, strictly less than <paramref name="count"/>.</param>
+    /// <param name="count">The nonnegative element count. A zero or negative count admits no index.</param>
+    /// <param name="paramName">The index argument name. Omission captures the call-site expression on supported compilers.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The index is negative or greater than or equal to <paramref name="count"/>. The exception reports the supplied index.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void ThrowIfElementIndexInvalid(
+        int index,
+        int count,
+        [CallerArgumentExpression(nameof(index))] string? paramName = null)
+    {
+        if (index < 0 || index >= count)
+            ThrowArgumentOutOfRangeException(NormalizeParamName(paramName), index, "Array index is out of range.");
+    }
 
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]

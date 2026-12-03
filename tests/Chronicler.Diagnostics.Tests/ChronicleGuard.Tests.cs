@@ -6,19 +6,53 @@ namespace Chronicler.Diagnostics.Tests;
 
 public class ChronicleGuardTests
 {
+    [Theory]
+    [InlineData(-1, 3, false, false)]
+    [InlineData(0, 3, true, true)]
+    [InlineData(2, 3, true, true)]
+    [InlineData(3, 3, true, false)]
+    [InlineData(4, 3, false, false)]
+    [InlineData(0, 0, true, false)]
+    [InlineData(0, -1, false, false)]
+    [InlineData(-1, -1, false, false)]
+    [InlineData(int.MinValue, int.MinValue, false, false)]
+    [InlineData(int.MaxValue - 1, int.MaxValue, true, true)]
+    [InlineData(int.MaxValue, int.MaxValue, true, false)]
+    public void CopyAndElementGuards_RespectTheirBounds(int position, int size, bool validOffset, bool validIndex)
+    {
+        if (validOffset)
+            ChronicleGuard.ThrowIfCopyOffsetInvalid(position, size);
+        else
+        {
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(nameof(position), () =>
+                ChronicleGuard.ThrowIfCopyOffsetInvalid(position, size));
+            Assert.Equal(position, exception.ActualValue);
+            Assert.StartsWith("Array index is out of range.", exception.Message);
+        }
+
+        if (validIndex)
+            ChronicleGuard.ThrowIfElementIndexInvalid(position, size);
+        else
+        {
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(nameof(position), () =>
+                ChronicleGuard.ThrowIfElementIndexInvalid(position, size));
+            Assert.Equal(position, exception.ActualValue);
+            Assert.StartsWith("Array index is out of range.", exception.Message);
+        }
+    }
+
+    [Fact]
+    public void CopyAndElementGuards_PreserveExplicitArgumentNames()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>("destinationOffset", () =>
+            ChronicleGuard.ThrowIfCopyOffsetInvalid(-1, 1, "destinationOffset"));
+        Assert.Throws<ArgumentOutOfRangeException>("partIndex", () =>
+            ChronicleGuard.ThrowIfElementIndexInvalid(1, 1, "partIndex"));
+    }
+
     [Fact]
     public void IndexAndKeyGuards_PreserveBoundariesAndExceptionDetails()
     {
-        ChronicleGuard.ThrowIfArrayIndexInvalid(0, 0);
-        ChronicleGuard.ThrowIfArrayIndexInvalid(3, 3);
-        foreach (int index in new[] { -1, 4 })
-        {
-            var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
-                ChronicleGuard.ThrowIfArrayIndexInvalid(index, 3));
-            Assert.Equal("index", exception.ParamName);
-            Assert.Equal(index, exception.ActualValue);
-        }
-
         ChronicleGuard.ThrowIfListIndexInvalid(0, 1);
         foreach (int index in new[] { -1, 1 })
             Assert.Equal($"Index out of range: {index}", Assert.Throws<IndexOutOfRangeException>(() =>

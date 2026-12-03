@@ -1,5 +1,20 @@
 # Chronicler Migration Guide
 
+## Migrating diagnostic index guards
+
+`Chronicler.Diagnostics` removes `ChronicleGuard.ThrowIfArrayIndexInvalid`.
+For a copy destination, use `ThrowIfCopyOffsetInvalid(offset, length)`. It
+accepts the end offset, including zero for an empty destination. Check the
+copy length separately. For an element lookup, use
+`ThrowIfElementIndexInvalid(index, count)`. It rejects the end index.
+
+Both guards throw `ArgumentOutOfRangeException` with the supplied offset or
+index as `ActualValue`. A negative size admits no positions. Pass the optional
+`paramName` to report a public caller's argument name when forwarding a value.
+This change breaks source and binary compatibility. Update and rebuild every
+assembly that calls the removed method before deploying the new diagnostics
+package.
+
 ## Migrating To v1.0.0
 
 Chronicler v1.0.0 groups transports and hash APIs into focused namespaces and
