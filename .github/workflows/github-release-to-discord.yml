@@ -1,0 +1,74 @@
+name: Announce Releases to Discord
+
+on:
+  workflow_call:
+    inputs:
+      tag_name:
+        description: Published release tag to announce
+        required: true
+        type: string
+    secrets:
+      WEBHOOK_URL:
+        description: Discord webhook URL for published release announcements
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post release notes to Discord
+        uses: actions/github-script@v8
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+        with:
+          script: |
+            const { data: release } = await github.rest.repos.getReleaseByTag({
+              ...context.repo,
+              tag: process.env.RELEASE_TAG
+            }).catch(error => {
+              if (context.eventName === 'workflow_dispatch' && error.status === 404) {
+                return { data: null };
+              }
+              throw error;
+            });
+            if (context.eventName === 'workflow_dispatch' && (!release || release.draft)) {
+              core.notice('Skipping Discord announcement because the tag has no published GitHub release.');
+              return;
+            }
+            if (release.draft) {
+              throw new Error('Cannot announce a draft release.');
+            }
+            if (!process.env.WEBHOOK_URL) {
+              throw new Error('Set the WEBHOOK_URL repository secret to announce releases.');
+            }
+
+            const notes = release.body?.trim() ?? '';
+            const description = notes.length > 4096
+              ? `${notes.slice(0, 4095).toWellFormed()}…`
+              : notes;
+
+            const webhook = new URL(process.env.WEBHOOK_URL);
+            webhook.searchParams.set('wait', 'true');
+            const response = await fetch(webhook, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              redirect: 'error',
+              signal: AbortSignal.timeout(10000),
+              body: JSON.stringify({
+                username: 'Chronicler Releases',
+                avatar_url: 'https://raw.githubusercontent.com/mrdav30/Chronicler/main/icon.png',
+                allowed_mentions: { parse: [] },
+                embeds: [{
+                  title: (release.name?.trim() || release.tag_name).slice(0, 256).toWellFormed(),
+                  url: release.html_url,
+                  description: description || undefined,
+                  color: 0xf4511e
+                }]
+              })
+            });
+            if (!response.ok) {
+              throw new Error(`Discord webhook returned HTTP ${response.status}.`);
+            }
