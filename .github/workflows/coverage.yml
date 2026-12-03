@@ -71,7 +71,7 @@ jobs:
       - name: Restore local tools
         run: dotnet tool restore
 
-      - name: Build API documentation
+      - name: Build documentation site
         run: |
           test -f src/Chronicler.Diagnostics/bin/Release/net10.0/Chronicler.Diagnostics.dll
           test -f src/Chronicler.Diagnostics/bin/Release/net10.0/Chronicler.Diagnostics.xml
@@ -79,30 +79,30 @@ jobs:
           test -f src/Chronicler/bin/Release/net10.0/Chronicler.xml
           test -f src/Chronicler.MemoryPackShim/bin/Release/net10.0/Chronicler.MemoryPackShim.dll
           test -f src/Chronicler.MemoryPackShim/bin/Release/net10.0/Chronicler.MemoryPackShim.xml
-          dotnet tool run docfx docs/api/docfx.json --warningsAsErrors
-          test -f docs/api/obj/_site/index.html
-          test -f docs/api/obj/_site/api/Chronicler.Diagnostics.html
-          test -f docs/api/obj/_site/api/Chronicler.html
-          test -f docs/api/obj/_site/api/Chronicler.Serialization.html
-          test -f docs/api/obj/_site/api/Chronicler.Hashing.html
-          test -f docs/api/obj/_site/api/MemoryPack.html
-          test -f docs/api/obj/_site/assets/icon_128x128.png
-          test -f docs/api/obj/_site/public/main.css
-          test -f docs/api/obj/_site/public/main.js
-          grep -Fq 'chr-hero' docs/api/obj/_site/index.html
-          grep -Fq 'id="guides"' docs/api/obj/_site/index.html
-          grep -Fq -- '--chr-green-rgb' docs/api/obj/_site/public/main.css
-          grep -Fq 'github.com/mrdav30/Chronicler' docs/api/obj/_site/public/main.js
-          grep -Fq 'github.com/mrdav30/Gravitas' docs/api/obj/_site/api/Chronicler.html
-          grep -Fq 'not serialize or deserialize data' docs/api/obj/_site/api/MemoryPack.html
+          dotnet tool run docfx docs/site/docfx.json --warningsAsErrors
+          test -f docs/site/obj/_site/index.html
+          test -f docs/site/obj/_site/api/Chronicler.Diagnostics.html
+          test -f docs/site/obj/_site/api/Chronicler.html
+          test -f docs/site/obj/_site/api/Chronicler.Serialization.html
+          test -f docs/site/obj/_site/api/Chronicler.Hashing.html
+          test -f docs/site/obj/_site/api/MemoryPack.html
+          test -f docs/site/obj/_site/assets/icon_128x128.png
+          test -f docs/site/obj/_site/public/main.css
+          test -f docs/site/obj/_site/public/main.js
+          grep -Fq 'chr-hero' docs/site/obj/_site/index.html
+          grep -Fq 'id="guides"' docs/site/obj/_site/index.html
+          grep -Fq -- '--chr-green-rgb' docs/site/obj/_site/public/main.css
+          grep -Fq 'github.com/mrdav30/Chronicler' docs/site/obj/_site/public/main.js
+          grep -Fq 'github.com/mrdav30/Gravitas' docs/site/obj/_site/api/Chronicler.html
+          grep -Fq 'not serialize or deserialize data' docs/site/obj/_site/api/MemoryPack.html
 
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
           from urllib.parse import unquote, urlsplit
 
-          site = Path("docs/api/obj/_site").resolve()
-          guides = Path("docs/api/guides")
+          site = Path("docs/site/obj/_site").resolve()
+          guides = Path("docs/site/guides")
           for guide in guides.rglob("*.md"):
               output = site / "guides" / guide.relative_to(guides).with_suffix(".html")
               if not output.is_file():
@@ -173,7 +173,7 @@ jobs:
       - name: Assemble Pages site
         run: |
           mkdir -p artifacts/pages/coverage
-          cp -a docs/api/obj/_site/. artifacts/pages/
+          cp -a docs/site/obj/_site/. artifacts/pages/
           cp -a artifacts/coverage-report/. artifacts/pages/coverage/
           test -f artifacts/pages/index.html
           test -f artifacts/pages/api/Chronicler.html

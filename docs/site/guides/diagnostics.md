@@ -109,9 +109,9 @@ preformatted message before invoking the guard.
 Use `ThrowIfCopyOffsetInvalid(offset, length)` to validate a copy's starting
 position. The end offset is valid for an empty copy. Check the remaining
 capacity against the copy length separately. Use
-`ThrowIfElementIndexInvalid(index, count)` to access an existing element.
-An empty collection has no valid element index. Both guards report the
-offending position as the actual value in `ArgumentOutOfRangeException`.
+`ThrowIfElementIndexInvalid(index, count)` to access an existing element. An
+empty collection has no valid element index. Both guards report the offending
+position as the actual value in `ArgumentOutOfRangeException`.
 
 See the
 [migration guide](https://github.com/mrdav30/Chronicler/blob/main/docs/MIGRATION.md)

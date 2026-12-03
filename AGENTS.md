@@ -51,11 +51,11 @@ Read these in order before making non-trivial changes:
    [`tests/Chronicler.Diagnostics.Tests`](tests/Chronicler.Diagnostics.Tests)
    for diagnostics work, and
    [`tests/Chronicler.MemoryPackShim.Tests`](tests/Chronicler.MemoryPackShim.Tests).
-5. [`docs/api/guides/getting-started.md`](docs/api/guides/getting-started.md)
+5. [`docs/site/guides/getting-started.md`](docs/site/guides/getting-started.md)
    and
-   [`docs/api/guides/serialization-model.md`](docs/api/guides/serialization-model.md)
+   [`docs/site/guides/serialization-model.md`](docs/site/guides/serialization-model.md)
    for the user-facing state model. Read
-   [`docs/api/guides/record-hashes.md`](docs/api/guides/record-hashes.md) when
+   [`docs/site/guides/record-hashes.md`](docs/site/guides/record-hashes.md) when
    changing hash behavior.
 6. [`docs/complexity-exceptions.md`](docs/complexity-exceptions.md) before
    restructuring deterministic paths only to satisfy a metric.
@@ -84,15 +84,16 @@ changes:
 - [`README.md`](README.md), which stays concise, product-focused, and safe for
   NuGet rendering;
 - [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md);
-- [`docs/api`](docs/api), which owns conceptual guides, DocFX configuration,
+- [`docs/site`](docs/site), which owns conceptual guides, DocFX configuration,
   namespace overrides, logo, repository link, and custom theme;
 - [`src/Chronicler`](src/Chronicler) and
   [`src/Chronicler.MemoryPackShim`](src/Chronicler.MemoryPackShim);
 - all three test projects under [`tests`](tests);
-- relevant workflows under [`.github/workflows`](.github/workflows).
+- relevant workflows under [`.github/workflows`](.github/workflows) and the
+  maintainer steps in [Releasing Chronicler](docs/releasing.md).
 
 Chronicler does not publish a GitHub Wiki. Keep conceptual documentation in the
-DocFX site under [`docs/api/guides`](docs/api/guides).
+DocFX site under [`docs/site/guides`](docs/site/guides).
 
 ## Core Design Principles
 
@@ -182,8 +183,8 @@ Keep the distinction clear:
   tests for the shim.
 - `tests/Chronicler.Diagnostics.Tests` Diagnostic channels, logging, lazy
   handlers, and exception guards.
-- `docs/api` DocFX configuration, branded landing page, conceptual guides,
-  namespace overrides, and theme. Generated output under `docs/api/obj` is
+- `docs/site` DocFX configuration, branded landing page, conceptual guides,
+  namespace overrides, and theme. Generated output under `docs/site/obj` is
   ignored.
 
 Keep the library structure simple. Prefer adding to these buckets over creating
@@ -259,7 +260,7 @@ dotnet test Chronicler.slnx -c Release --no-build
 dotnet build Chronicler.slnx -c ReleaseLean
 dotnet test Chronicler.slnx -c ReleaseLean --no-build
 dotnet tool restore
-dotnet tool run docfx docs/api/docfx.json --warningsAsErrors
+dotnet tool run docfx docs/site/docfx.json --warningsAsErrors
 ```
 
 If packaging or publishing changes are involved, also verify:
@@ -287,7 +288,7 @@ Keep these aligned whenever public behavior changes:
 - `README.md`
 - `AGENTS.md`
 - `CONTRIBUTING.md`
-- `docs/api`
+- `docs/site`
 - `src/Chronicler/Chronicler.csproj`
 - `src/Chronicler.MemoryPackShim/Chronicler.MemoryPackShim.csproj`
 - tests that demonstrate the intended behavior
@@ -296,7 +297,7 @@ The README should describe the library as a standalone package, not as a future
 extraction from another framework. Keep it focused on what the library is, why
 to use it, installation, one small accurate example, and routes into the guides
 and API reference. Put schema detail and advanced workflows in
-`docs/api/guides`.
+`docs/site/guides`.
 
 ## Safe Change Heuristics For Agents
 

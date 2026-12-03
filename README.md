@@ -12,135 +12,56 @@ their objects and their schemas.**
 [![API](https://img.shields.io/badge/docs-API-f4511e)](https://mrdav30.github.io/Chronicler/)
 [![Discord](https://img.shields.io/badge/discord-join%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/mhwK2QFNBA)
 
-Chronicler lets a type declare its state once, then use that same explicit
-schema for JSON, MemoryPack, restore workflows, stable runtime links, and
-deterministic record hashes. Your host constructs the object graph; Chronicler
-transfers state into it without taking ownership of your runtime.
+Chronicler helps .NET games and simulations save, restore, and verify state. You
+define what goes into a snapshot in C# and load it back into the objects your
+application already owns.
 
-It also provides exact simulation timestamps and signed durations with 64-bit
-whole seconds and 32 fractional bits, plus an explicitly advanced, recordable
-clock. These timing primitives are independent of any engine or math package.
+- **Keep one schema in code.** Use it for JSON, MemoryPack, and deterministic
+  hashes that help spot replay divergence.
+- **Restore an existing world.** Populate owned objects in place and reconnect
+  references through stable IDs.
+- **Keep simulation time exact.** Advance a recordable clock and resume it from
+  a snapshot.
 
-## Why Chronicler?
-
-- **Schemas stay in your code.** `RecordData(...)` makes names, defaults, order,
-  and ownership visible and reviewable.
-- **Restore into live objects.** Populate initialized runtime shells instead of
-  asking a serializer to invent your graph.
-- **Keep references stable.** Record external or runtime-owned objects by IDs
-  through a session-scoped registry.
-- **Compare deterministic state.** Compute replay and conformance signals from
-  the recording schema without hashing a transport payload.
-- **Keep long-lived time exact.** Advance a recordable clock explicitly;
-  subtract wide timestamps before converting short intervals for motion
-  calculations.
-- **Choose your dependency surface.** Use JSON and MemoryPack together, or take
-  the Lean package when the built-in MemoryPack transport is unnecessary.
-
-## Install
+## Get started
 
 ```bash
 dotnet add package Chronicler.Core
 ```
 
-`Chronicler.Core` targets `netstandard2.1` and `net10.0` and includes the JSON
-and MemoryPack transports.
-
-## Quick start
-
 ```csharp
+using System;
 using Chronicler;
 using Chronicler.Serialization;
 
-PlayerSnapshot source = new() { Health = 72 };
-string json = JsonRecordSerializer.Serialize(source, writeIndented: true);
+PlayerSnapshot player = new() { Health = 72 };
+string snapshot = JsonRecordSerializer.Serialize(player);
+player.Health = 10;
+JsonRecordSerializer.Populate(player, snapshot);
+Console.WriteLine(player.Health); // 72
 
-PlayerSnapshot restored = new(); // The host creates and initializes the shell.
-restored.Weapon.Ammo = 2;
-JsonRecordSerializer.Populate(restored, json);
-
-public sealed class PlayerSnapshot : IRecordable
+sealed class PlayerSnapshot : IRecordable
 {
     public int Health = 100;
-    public WeaponSnapshot Weapon = new();
 
     public void RecordData(IChronicler chronicler)
-    {
-        RecordValues.Look(chronicler, ref Health, "health", 100);
-        RecordDeep.Look(chronicler, ref Weapon, "weapon");
-    }
-}
-
-public sealed class WeaponSnapshot : IRecordable
-{
-    public int Ammo = 30;
-
-    public void RecordData(IChronicler chronicler)
-    {
-        RecordValues.Look(chronicler, ref Ammo, "ammo", 30);
-    }
+        => RecordValues.Look(chronicler, ref Health, "health", 100);
 }
 ```
 
-The same `RecordData(...)` implementation works with
-`MemoryPackRecordSerializer` in the standard package. `restored.Health` is now
-`72` and its existing `Weapon` resets from `2` rounds to the declared default of
-`30`.
+[Restore a snapshot with nested state](https://mrdav30.github.io/Chronicler/guides/getting-started.html)
+· [Browse the guides](https://mrdav30.github.io/Chronicler/#guides) ·
+[API reference](https://mrdav30.github.io/Chronicler/api/Chronicler.html)
 
-Recording contracts and helpers live in `Chronicler`. Use
-`Chronicler.Serialization` for transports and converters, `Chronicler.Hashing`
-for deterministic record hashes, and `Chronicler.Timing` for time values and the
-clock. See the
-[migration guide](https://github.com/mrdav30/Chronicler/blob/main/docs/MIGRATION.md)
-when upgrading existing code.
+## Packages
 
-The independent `Chronicler.Diagnostics` package provides diagnostic channels,
-lazy logging, and exception guards without depending on either Core variant. See
-the
-[diagnostics guide](https://mrdav30.github.io/Chronicler/guides/diagnostics.html).
+The packages target `netstandard2.1` and `net10.0`. Choose from the
+[package family](https://mrdav30.github.io/Chronicler/#package-family) for JSON
+and MemoryPack, a JSON-only Lean build, standalone diagnostics, or MemoryPack
+compatibility attributes for Lean assemblies.
 
-## Choose a package
-
-| Package                                                                                 | Use it when                                                                                                                                 |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`Chronicler.Diagnostics`](https://www.nuget.org/packages/Chronicler.Diagnostics)       | You need shared logging and exception guards without serialization dependencies.                                                            |
-| [`Chronicler.Core`](https://www.nuget.org/packages/Chronicler.Core)                     | You want the core recording model plus built-in JSON and MemoryPack transports.                                                             |
-| [`Chronicler.Core.Lean`](https://www.nuget.org/packages/Chronicler.Core.Lean)           | You want the core recording model and JSON without the MemoryPack dependency or built-in MemoryPack transport.                              |
-| [`Chronicler.MemoryPackShim`](https://www.nuget.org/packages/Chronicler.MemoryPackShim) | A Lean library keeps MemoryPack annotations in its public metadata. This package supplies compatibility attributes; it is not a serializer. |
-
-## Learn more
-
-- [Getting started](https://mrdav30.github.io/Chronicler/guides/getting-started.html)
-- [Browse all guides](https://mrdav30.github.io/Chronicler/#guides)
-- [Browse the API reference](https://mrdav30.github.io/Chronicler/api/Chronicler.html)
-- [View test coverage](https://mrdav30.github.io/Chronicler/coverage/)
-
-## Development
-
-```bash
-dotnet build Chronicler.slnx --configuration Release
-dotnet test Chronicler.slnx --configuration Release --no-build
-```
-
-See the
-[contributor guide](https://github.com/mrdav30/Chronicler/blob/main/CONTRIBUTING.md)
-for the full workflow.
-
-## Community and license
-
-Open an [issue](https://github.com/mrdav30/Chronicler/issues) for bugs and
-feature requests, or join the
-[LSF Discord community](https://discord.gg/mhwK2QFNBA).
-
-See
-[Support](https://github.com/mrdav30/Chronicler/blob/main/.github/SUPPORT.md),
-the
-[Code of Conduct](https://github.com/mrdav30/Chronicler/blob/main/CODE_OF_CONDUCT.md),
-and the
-[security policy](https://github.com/mrdav30/Chronicler/blob/main/SECURITY.md)
-for help and reporting guidance.
-
-Chronicler is available under the
-[MIT License](https://github.com/mrdav30/Chronicler/blob/main/LICENSE). See the
-[notice](https://github.com/mrdav30/Chronicler/blob/main/NOTICE) for the
-repository's branding and redistribution terms.
+[Migration guide](https://github.com/mrdav30/Chronicler/blob/main/docs/MIGRATION.md)
+· [Get help](https://github.com/mrdav30/Chronicler/blob/main/.github/SUPPORT.md)
+·
+[Contributing](https://github.com/mrdav30/Chronicler/blob/main/CONTRIBUTING.md)
+· [MIT License](https://github.com/mrdav30/Chronicler/blob/main/LICENSE)
