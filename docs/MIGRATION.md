@@ -1,12 +1,18 @@
 # Chronicler Migration Guide
 
-## Migrating diagnostic index guards
+## Migrating To v2.0.0
 
-`Chronicler.Diagnostics` removes `ChronicleGuard.ThrowIfArrayIndexInvalid`. For
-a copy destination, use `ThrowIfCopyOffsetInvalid(offset, length)`. It accepts
-the end offset, including zero for an empty destination. Check the copy length
-separately. For an element lookup, use
-`ThrowIfElementIndexInvalid(index, count)`. It rejects the end index.
+### Migrating diagnostic index guards
+
+In v2.0.0, `Chronicler.Diagnostics` removes
+`ChronicleGuard.ThrowIfArrayIndexInvalid`. Choose the replacement based on how
+the position is used:
+
+- For a copy destination, use `ThrowIfCopyOffsetInvalid(offset, length)`. An
+  empty copy may start at the end of the destination, including offset zero for
+  an empty destination. Check that the copy length fits in the remaining space.
+- To access an existing element, use `ThrowIfElementIndexInvalid(index, count)`.
+  Valid indices range from zero through `count - 1`.
 
 Both guards throw `ArgumentOutOfRangeException` with the supplied offset or
 index as `ActualValue`. A negative size admits no positions. Pass the optional
@@ -53,7 +59,7 @@ SwiftCollections; library-specific logger facades and channel names stay intact.
 The logging helpers also accept strings for C# 9 callers. Interpolated calls
 from older compilers format eagerly; use an explicit `IsEnabled` check when
 needed. C# 10 and later callers retain the lazy handler overloads. See the
-[diagnostics guide](api/guides/diagnostics.md#older-language-callers).
+[diagnostics guide](site/guides/diagnostics.md#older-language-callers).
 
 Rebuild consumers and adapters together: moved types have new CLR identities,
 including types exposed in logger signatures. There are no forwarding wrappers.
@@ -175,7 +181,7 @@ golden vectors remain unchanged. Downstream namespace reorganizations should
 review their own recorded types separately and version replay/conformance
 contracts deliberately when those identities change.
 
-See [Deterministic record hashes](api/guides/record-hashes.md) for the complete
+See [Deterministic record hashes](site/guides/record-hashes.md) for the complete
 hash contract and
-[Values, owned state, and links](api/guides/serialization-model.md) for the
+[Values, owned state, and links](site/guides/serialization-model.md) for the
 shared state model.
