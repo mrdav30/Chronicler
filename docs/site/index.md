@@ -58,6 +58,14 @@ Both Core variants include the same dependency-free simulation timing APIs.
 | [`Chronicler.Core.Lean`](https://www.nuget.org/packages/Chronicler.Core.Lean)           | Core recording APIs and JSON, without the MemoryPack dependency or transport |
 | [`Chronicler.MemoryPackShim`](https://www.nuget.org/packages/Chronicler.MemoryPackShim) | Attributes for Lean assemblies with MemoryPack metadata                      |
 
+## Join the community
+
+Ask questions, share what you’re building, and talk with other LSF developers.
+
+<div class="chr-actions mb-4">
+  <a href="https://discord.gg/mhwK2QFNBA"><i class="bi bi-discord me-2" aria-hidden="true"></i>Join us on Discord</a>
+</div>
+
 ## Part of the LSF ecosystem
 
 Chronicler is designed for deterministic libraries, games, simulations, and
