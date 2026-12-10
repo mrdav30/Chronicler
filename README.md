@@ -2,8 +2,7 @@
 
 ![Chronicler Icon](https://raw.githubusercontent.com/mrdav30/Chronicler/main/icon.png)
 
-**Deterministic state transfer and simulation timing for .NET runtimes that own
-their objects and their schemas.**
+**Deterministic state transfer, simulation timing, and diagnostics**
 
 [![build-and-test](https://github.com/mrdav30/Chronicler/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/mrdav30/Chronicler/actions/workflows/build-and-test.yml)
 [![Coverage](https://mrdav30.github.io/Chronicler/coverage/badge_branchcoverage.svg)](https://mrdav30.github.io/Chronicler/coverage/)
