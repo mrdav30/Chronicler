@@ -11,6 +11,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Chronicler.Serialization;
 
@@ -20,7 +22,8 @@ namespace Chronicler.Serialization;
 /// <remarks>Each call made without a session context creates one with an empty link registry.</remarks>
 public static class JsonRecordSerializer
 {
-    private static readonly JsonSerializerOptions _defaultOptions = CreateDefaultOptions();
+    internal static readonly JsonSerializerOptions DefaultOptions = CreateOptions(false);
+    private static readonly JsonSerializerOptions _indentedOptions = CreateOptions(true);
 
     /// <inheritdoc cref="Serialize(IRecordable, ChronicleContext, bool)"/>
     public static string Serialize(IRecordable target, bool writeIndented = false)
@@ -36,15 +39,24 @@ public static class JsonRecordSerializer
     /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
     /// <exception cref="InvalidOperationException">A non-null recorded link has no stable ID.</exception>
     public static string Serialize(IRecordable target, ChronicleContext? context, bool writeIndented = false)
+        => SerializeCore(target, context, writeIndented ? _indentedOptions : DefaultOptions);
+
+    /// <summary>Saves a record using the supplied JSON contracts and indentation settings.</summary>
+    /// <param name="target">The record whose schema to run.</param>
+    /// <param name="metadata">Generated contracts for each recorded leaf type and for string link IDs.</param>
+    /// <param name="context">The link session. Null creates a fresh context.</param>
+    /// <returns>The recorded JSON object.</returns>
+    /// <exception cref="ArgumentNullException">The target or metadata is null.</exception>
+    /// <exception cref="NotSupportedException">A required JSON contract is missing.</exception>
+    public static string SerializeWithMetadata(IRecordable target, JsonSerializerContext metadata, ChronicleContext? context = null)
+        => SerializeCore(target, context, GetOptions(metadata));
+
+    private static string SerializeCore(IRecordable target, ChronicleContext? context, JsonSerializerOptions options)
     {
         if (target == null)
             throw new ArgumentNullException(nameof(target));
 
         context ??= new ChronicleContext();
-
-        JsonSerializerOptions options = writeIndented
-            ? CreateIndentedOptions()
-            : _defaultOptions;
 
         var chronicler = new JsonRecordWriter(options, context);
         target.RecordData(chronicler);
@@ -73,6 +85,19 @@ public static class JsonRecordSerializer
     /// target, or link resolution fails.
     /// </exception>
     public static void Populate(IRecordable target, string json, ChronicleContext? context)
+        => PopulateCore(target, json, context, DefaultOptions);
+
+    /// <summary>Restores an existing record using the supplied JSON contracts, then resolves deferred links.</summary>
+    /// <param name="target">The existing object to populate.</param>
+    /// <param name="json">The recorded JSON object.</param>
+    /// <param name="metadata">Generated contracts for each recorded leaf type and for string link IDs.</param>
+    /// <param name="context">The link session. Null creates a fresh context.</param>
+    /// <exception cref="ArgumentNullException">The target or metadata is null.</exception>
+    /// <exception cref="NotSupportedException">A required JSON contract is missing.</exception>
+    public static void PopulateWithMetadata(IRecordable target, string json, JsonSerializerContext metadata, ChronicleContext? context = null)
+        => PopulateCore(target, json, context, GetOptions(metadata));
+
+    private static void PopulateCore(IRecordable target, string json, ChronicleContext? context, JsonSerializerOptions options)
     {
         if (target == null)
             throw new ArgumentNullException(nameof(target));
@@ -81,26 +106,31 @@ public static class JsonRecordSerializer
 
         context ??= new ChronicleContext();
 
-        using var chronicler = new JsonRecordReader(json, _defaultOptions, context);
+        using var chronicler = new JsonRecordReader(json, options, context);
         target.RecordData(chronicler);
         context.ResolveDeferredLinks();
     }
 
-    private static JsonSerializerOptions CreateDefaultOptions()
+    private static JsonSerializerOptions GetOptions(JsonSerializerContext metadata)
+        => metadata?.Options ?? throw new ArgumentNullException(nameof(metadata));
+
+    private static JsonSerializerOptions CreateOptions(bool writeIndented)
     {
-        return new JsonSerializerOptions()
-        {
-            IncludeFields = true
-        };
+        var options = new JsonSerializerOptions { IncludeFields = true, WriteIndented = writeIndented };
+        PrepareOptions(options);
+        return options;
     }
 
-    private static JsonSerializerOptions CreateIndentedOptions()
+    internal static void PrepareOptions(JsonSerializerOptions options)
     {
-        return new JsonSerializerOptions(_defaultOptions)
-        {
-            WriteIndented = true
-        };
+        options.TypeInfoResolver ??= JsonSerializer.IsReflectionEnabledByDefault
+            ? new DefaultJsonTypeInfoResolver()
+            : RecordJsonContext.Default;
+        options.MakeReadOnly();
     }
+
+    internal static JsonTypeInfo<T> GetMetadata<T>(JsonSerializerOptions options)
+        => (JsonTypeInfo<T>)options.GetTypeInfo(typeof(T));
 
     private sealed class JsonRecordWriter : IChronicler
     {
@@ -122,7 +152,7 @@ public static class JsonRecordSerializer
             if (value is null || EqualityComparer<T>.Default.Equals(value, defaultValue!))
                 return;
 
-            _entries[name] = JsonSerializer.Serialize(value, _options);
+            _entries[name] = JsonSerializer.Serialize(value, GetMetadata<T>(_options));
         }
 
         public void LookDeep<T>(ref T value, string name) where T : class, IRecordable
@@ -171,13 +201,21 @@ public static class JsonRecordSerializer
                     $"Unable to save link '{name}' of type {typeof(T).Name} because no stable id could be produced{FormatSlot(slot)}.");
             }
 
-            _entries[name] = JsonSerializer.Serialize(id, _options);
+            _entries[name] = JsonSerializer.Serialize(id, GetMetadata<string?>(_options));
         }
 
         public string ToJson()
         {
             using var stream = new MemoryStream();
-            using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions() { Indented = _options.WriteIndented }))
+            var settings = new JsonWriterOptions
+            {
+                Indented = _options.WriteIndented,
+                IndentCharacter = _options.IndentCharacter,
+                IndentSize = _options.IndentSize,
+                NewLine = _options.NewLine,
+                Encoder = _options.Encoder
+            };
+            using (var writer = new Utf8JsonWriter(stream, settings))
             {
                 writer.WriteStartObject();
 
@@ -227,7 +265,7 @@ public static class JsonRecordSerializer
                 return;
             }
 
-            T? loadedValue = JsonSerializer.Deserialize<T>(entry.GetRawText(), _options);
+            T? loadedValue = entry.Deserialize(GetMetadata<T>(_options));
             if (loadedValue is null)
             {
                 value = defaultValue!;
@@ -309,7 +347,7 @@ public static class JsonRecordSerializer
                 return false;
             }
 
-            id = JsonSerializer.Deserialize<string>(entry.GetRawText(), _options);
+            id = entry.Deserialize(GetMetadata<string>(_options));
             return id != null;
         }
 

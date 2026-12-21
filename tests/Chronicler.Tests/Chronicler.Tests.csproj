@@ -20,6 +20,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="../Consumers/NativeAot/NativeAot.csproj" />
 		<ProjectReference Include="..\..\src\Chronicler\Chronicler.csproj">
 			<AdditionalProperties Condition="'$(UseLocalLsfStack)' == 'true'">Configuration=$(Configuration);$(LocalLsfChroniclerProperties)</AdditionalProperties>
 		</ProjectReference>

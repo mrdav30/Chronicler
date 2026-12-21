@@ -56,7 +56,8 @@ sealed class PlayerSnapshot : IRecordable
 The packages target `netstandard2.1` and `net10.0`. Choose from the
 [package family](https://mrdav30.github.io/Chronicler/#package-family) for JSON
 and MemoryPack, a JSON-only Lean build, standalone diagnostics, or MemoryPack
-compatibility attributes for Lean assemblies.
+compatibility attributes for Lean assemblies. For NativeAOT hosts, see
+[JSON metadata and MemoryPack registration](https://mrdav30.github.io/Chronicler/guides/serialization-model.html#nativeaot).
 
 ---
 

@@ -10,6 +10,7 @@
     <Project Path="src/Chronicler.MemoryPackShim/Chronicler.MemoryPackShim.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Consumers/NativeAot/NativeAot.csproj" />
     <Project Path="tests/Chronicler.Diagnostics.Tests/Chronicler.Diagnostics.Tests.csproj" />
     <Project Path="tests/Chronicler.MemoryPackShim.Tests/Chronicler.MemoryPackShim.Tests.csproj" />
     <Project Path="tests/Chronicler.Tests/Chronicler.Tests.csproj" />

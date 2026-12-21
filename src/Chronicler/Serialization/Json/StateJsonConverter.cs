@@ -8,6 +8,7 @@
 using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Chronicler.Serialization;
 
@@ -69,11 +70,20 @@ public sealed class StateJsonConverter<TRecord, TState> : JsonConverter<TRecord>
         if (!reader.Read())
             throw new JsonException($"Expected '{StatePropertyName}' value for state-backed type '{typeToConvert}'.");
 
-        TState? state = JsonSerializer.Deserialize<TState>(ref reader, options);
+        TState? state = JsonSerializer.Deserialize(ref reader, GetStateMetadata(options));
         if (state == null)
             throw new JsonException($"Unable to deserialize '{StatePropertyName}' for state-backed type '{typeToConvert}'.");
 
         return state;
+    }
+
+    private static JsonTypeInfo<TState> GetStateMetadata(JsonSerializerOptions options)
+    {
+        // Direct converter calls may supply mutable options outside the serializer pipeline.
+        if (!options.IsReadOnly)
+            JsonRecordSerializer.PrepareOptions(options);
+
+        return JsonRecordSerializer.GetMetadata<TState>(options);
     }
 
     private static void EnsureEndObject(ref Utf8JsonReader reader, Type typeToConvert)
@@ -98,7 +108,7 @@ public sealed class StateJsonConverter<TRecord, TState> : JsonConverter<TRecord>
 
         writer.WriteStartObject();
         writer.WritePropertyName(StatePropertyName);
-        JsonSerializer.Serialize(writer, value.State, options);
+        JsonSerializer.Serialize(writer, value.State, GetStateMetadata(options));
         writer.WriteEndObject();
     }
 }

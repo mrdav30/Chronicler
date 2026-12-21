@@ -74,3 +74,18 @@ jobs:
       - name: Enforce Full Coverage
         shell: pwsh
         run: ./.assets/scripts/assert-full-coverage.ps1 -CoverageDirectory artifacts/coverage
+
+      - name: Check cold NativeAOT consumers
+        shell: pwsh
+        run: |
+          $rid = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
+          $app = if ($IsWindows) { './artifacts/native/NativeAot.exe' } else { './artifacts/native/NativeAot' }
+          dotnet publish tests/Consumers/NativeAot/NativeAot.csproj -c ${{ matrix.configuration }} -r $rid -p:GeneratePackageOnBuild=false -o artifacts/native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $cases = @('save', 'load', 'edit', 'host-save', 'host-load')
+          if ('${{ matrix.configuration }}' -eq 'Release') { $cases += @('list-save', 'list-load') }
+          foreach ($case in $cases) {
+            & $app $case
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

@@ -41,6 +41,18 @@ serialize builds with `-m:1`. Use the default package mode for ordinary changes.
 - For public diagnostics changes, compile a C# 9 consumer against the built
   `netstandard2.1` assembly as well as running the .NET 10 tests.
 
+## NativeAOT checks
+
+The core suite starts the [consumer](tests/Consumers/NativeAot) with JSON
+reflection disabled to restore a frozen clock snapshot. For serialization
+changes, also run **Check cold NativeAOT consumers** from the
+[build workflow](.github/workflows/build-and-test.yml) in both configurations.
+
+Publish the consumer project with an explicit runtime identifier (`-r win-x64`
+or `-r linux-x64`) to enable NativeAOT. Each operation runs in its own process
+so a save cannot prime a later load. The standard profile also verifies an
+explicitly registered MemoryPack list.
+
 ## Coverage gate
 
 CI requires exact 100% of reported lines, branch outcomes, and executable

@@ -154,6 +154,82 @@ the same <xref:Chronicler.IChronicler> contract. They both:
 Read each payload with the serializer that wrote it. Format, leaf codecs, and
 parsing errors are transport-specific.
 
+## NativeAOT
+
+### JSON in both packages
+
+With JSON reflection disabled, the default record and editing APIs include
+contracts for `int`, `long`, `uint` and `string`. These cover the simulation
+clock and stable link IDs. On reflection-enabled hosts the existing defaults
+continue to include public fields.
+
+For application-specific values, generate metadata for **every declared leaf
+type** used by the schema, including nested records. Include `string` for links
+and the clock's numeric types if present. Deep records run their own schemas, so
+the root and deep object types need no JSON contract unless also used as leaves.
+
+```csharp
+using System;
+using System.Text.Json.Serialization;
+using Chronicler;
+using Chronicler.Serialization;
+
+var metadata = GameJson.Default;
+var player = new Player { Stats = new Stats { Score = 42 } };
+string json = JsonRecordSerializer.SerializeWithMetadata(player, metadata);
+json = SerializationPayloadEditor.SetJsonValueWithMetadata(
+    json, new Stats { Score = 7 }, metadata.Stats, "stats");
+
+var restored = new Player();
+JsonRecordSerializer.PopulateWithMetadata(restored, json, metadata);
+Console.WriteLine(restored.Stats.Score); // 7
+
+public sealed class Player : IRecordable
+{
+    public Stats Stats;
+
+    public void RecordData(IChronicler chronicler)
+        => chronicler.LookValue(ref Stats, "stats");
+}
+
+public struct Stats
+{
+    public int Score;
+}
+
+[JsonSourceGenerationOptions(IncludeFields = true)]
+[JsonSerializable(typeof(Stats))]
+internal partial class GameJson : JsonSerializerContext { }
+```
+
+The context controls leaf encoding and record formatting for that call. The
+editor returns a compact JSON object. Use `IncludeFields = true` for public
+fields and keep the same naming and converter settings when reading old
+payloads. Pass a `ChronicleContext` after the metadata to supply a link
+registry. A missing contract throws `NotSupportedException` when a value needs
+it. As with ordinary population, earlier assignments may already have run.
+
+For state-backed values, register a closed `StateJsonConverter<TRecord, TState>`
+on the options passed to your generated context and include both types in the
+metadata. The reflection-based factory below requires dynamic code.
+
+### MemoryPack in the standard package
+
+Register each closed collection formatter at startup before the first save
+**or** load. For a leaf declared as `List<int>`, use this registration in the
+host.
+
+```csharp
+using MemoryPack;
+using MemoryPack.Formatters;
+
+MemoryPackFormatterProvider.Register(new ListFormatter<int>());
+```
+
+A different element type or an array needs its own formatter. Automatic
+discovery can fail after trimming. Check each supported shape in a freshly
+started native application, including loading a snapshot before any save.
+
 ## State-backed JSON types
 
 <xref:Chronicler.IStateBacked`1> covers a separate System.Text.Json integration

@@ -11,6 +11,7 @@ using MemoryPack;
 using System;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Chronicler.Serialization;
 
@@ -27,11 +28,6 @@ public static class SerializationPayloadEditor
 {
     #region JSON Editing
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        IncludeFields = true
-    };
-
     /// <summary>Removes a recorded JSON property if it exists.</summary>
     /// <param name="json">A payload whose root is a JSON object.</param>
     /// <param name="path">Ordered property names from the root to the target. Each intermediate name must identify a nested object.</param>
@@ -47,7 +43,7 @@ public static class SerializationPayloadEditor
         JsonObject root = ParseJsonRoot(json);
         JsonObject parent = GetJsonParent(root, path);
         parent.Remove(path[^1]);
-        return root.ToJsonString(JsonOptions);
+        return root.ToJsonString();
     }
 
     /// <summary>Adds or replaces a recorded JSON property.</summary>
@@ -60,14 +56,29 @@ public static class SerializationPayloadEditor
     /// <exception cref="InvalidOperationException">The root or an intermediate node is missing or is not a JSON object.</exception>
     /// <exception cref="JsonException">The JSON codec rejects the payload or replacement value.</exception>
     public static string SetJsonValue<T>(string json, T value, params string[] path)
+        => SetJsonValueCore(json, value, null, path);
+
+    /// <summary>Adds or replaces a recorded property using an explicit JSON contract.</summary>
+    /// <typeparam name="T">The declared replacement type.</typeparam>
+    /// <param name="json">A payload whose root is a JSON object.</param>
+    /// <param name="value">The replacement value.</param>
+    /// <param name="metadata">The JSON contract for the replacement.</param>
+    /// <param name="path">Recorded names from the root to the target.</param>
+    /// <returns>The complete edited JSON object.</returns>
+    /// <exception cref="ArgumentNullException">The metadata is null.</exception>
+    public static string SetJsonValueWithMetadata<T>(string json, T value, JsonTypeInfo<T> metadata, params string[] path)
+        => SetJsonValueCore(json, value, metadata ?? throw new ArgumentNullException(nameof(metadata)), path);
+
+    private static string SetJsonValueCore<T>(string json, T value, JsonTypeInfo<T>? metadata, string[] path)
     {
         if (path == null || path.Length == 0)
             throw new ArgumentException("A JSON property path is required.", nameof(path));
 
         JsonObject root = ParseJsonRoot(json);
         JsonObject parent = GetJsonParent(root, path);
-        parent[path[^1]] = JsonSerializer.SerializeToNode(value, JsonOptions);
-        return root.ToJsonString(JsonOptions);
+        metadata ??= JsonRecordSerializer.GetMetadata<T>(JsonRecordSerializer.DefaultOptions);
+        parent[path[^1]] = JsonSerializer.SerializeToNode(value, metadata);
+        return root.ToJsonString();
     }
 
     private static JsonObject ParseJsonRoot(string json)

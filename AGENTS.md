@@ -179,6 +179,11 @@ Keep the distinction clear:
   by Recording (including Links), Serialization, Hashing, and Timing, with
   shared test infrastructure under Support. Preserve record fixture type names
   and namespaces when moving tests; those identities affect hash vectors.
+- `tests/Consumers/NativeAot` exercises the real JSON serializer, editor and
+  clock in a reflection-disabled host. Run the
+  [native checks](CONTRIBUTING.md#nativeaot-checks) in both profiles for
+  serialization changes. Keep cold reads independent of writes and closed
+  MemoryPack registrations in the standard host.
 - `tests/Chronicler.MemoryPackShim.Tests` Package-boundary and compatibility
   tests for the shim.
 - `tests/Chronicler.Diagnostics.Tests` Diagnostic channels, logging, lazy
