@@ -23,8 +23,8 @@ internal static partial class Program
         const string Snapshot = """{"clock":{"SchemaVersion":1,"FrameCount":3,"ElapsedTime":{"SchemaVersion":1,"WholeSeconds":1,"FractionalSecond":2147483648},"StepDuration":{"SchemaVersion":1,"FractionalSecond":2147483648}},"link":"unit"}""";
 
         string operation = args[0];
-        if (JsonSerializer.IsReflectionEnabledByDefault || (RuntimeFeature.IsDynamicCodeSupported && operation != "managed"))
-            throw new InvalidOperationException("Run the published NativeAOT executable with JSON reflection disabled.");
+        if (JsonSerializer.IsReflectionEnabledByDefault || RuntimeFeature.IsDynamicCodeSupported)
+            throw new InvalidOperationException("Run with dynamic code and JSON reflection disabled.");
 
         var world = new World();
         var context = new ChronicleContext();
@@ -42,7 +42,6 @@ internal static partial class Program
                     throw new InvalidOperationException("Clock or link bytes changed.");
                 break;
 
-            case "managed":
             case "load":
                 var original = world.Clock;
                 world.Clock.SetStepDuration(new ChronicleDuration(1, 0));
@@ -54,6 +53,14 @@ internal static partial class Program
                 world.Clock.Advance();
                 if (world.Clock.FrameCount != 4 || world.Clock.ElapsedTime != new ChronicleTimestamp(2, 0))
                     throw new InvalidOperationException("Clock diverged after restore.");
+                break;
+
+            case "factory":
+                var factory = new StateJsonConverterFactory();
+                if (factory.CanConvert(typeof(int)))
+                    throw new InvalidOperationException("A value type cannot be a state-backed class.");
+                ExpectClosedConverterGuidance(() => factory.CanConvert(typeof(Counter)));
+                ExpectClosedConverterGuidance(() => factory.CreateConverter(typeof(Counter), new JsonSerializerOptions()));
                 break;
 
             case "edit":
@@ -88,6 +95,16 @@ internal static partial class Program
         Console.WriteLine($"Reflection-free {operation} passed.");
     }
 
+    private static void ExpectClosedConverterGuidance(Action operation)
+    {
+        try
+        {
+            operation();
+            throw new InvalidOperationException("The reflection factory accepted a NativeAOT request.");
+        }
+        catch (NotSupportedException error) when (error.Message.Contains("StateJsonConverter<TRecord, TState>")) { }
+    }
+
     private static void CheckHostMetadata(bool save)
     {
         var options = new JsonSerializerOptions();
@@ -104,11 +121,11 @@ internal static partial class Program
         }
 
         JsonRecordSerializer.PopulateWithMetadata(record, fixture, metadata);
-        if (record.Value.State != 42)
+        if (record.Value.Count != 42)
             throw new InvalidOperationException("State restore failed.");
         string edited = SerializationPayloadEditor.SetJsonValueWithMetadata(fixture, new Counter(7), metadata.Counter, "v");
         JsonRecordSerializer.PopulateWithMetadata(record, edited, metadata);
-        if (record.Value.State != 7)
+        if (record.Value.Count != 7)
             throw new InvalidOperationException("Edited state was lost.");
     }
 
@@ -187,7 +204,11 @@ internal static partial class Program
         public void RecordData(IChronicler chronicler) => chronicler.LookValue(ref Value, "v");
     }
 
-    private sealed record Counter(int State) : IStateBacked<int>;
+    // Default object metadata would write Count instead of the canonical State envelope.
+    private sealed record Counter(int Count) : IStateBacked<int>
+    {
+        int IStateBacked<int>.State => Count;
+    }
 
     [JsonSerializable(typeof(int))]
     [JsonSerializable(typeof(Counter))]

@@ -82,11 +82,11 @@ jobs:
           $app = if ($IsWindows) { './artifacts/native/NativeAot.exe' } else { './artifacts/native/NativeAot' }
           dotnet publish tests/Consumers/NativeAot/NativeAot.csproj -c ${{ matrix.configuration }} -r $rid -p:GeneratePackageOnBuild=false -o artifacts/native 2>&1 | Tee-Object -Variable publishLog
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($publishLog -match 'IL2091:\s+Chronicler\.') {
-            throw 'Chronicler introduced a generic trimming requirement.'
+          if ($publishLog -match 'IL\d+:\s+Chronicler\.') {
+            throw 'Chronicler emitted trimming or NativeAOT warnings.'
           }
 
-          $cases = @('save', 'load', 'edit', 'host-save', 'host-load')
+          $cases = @('save', 'load', 'edit', 'factory', 'host-save', 'host-load')
           if ('${{ matrix.configuration }}' -eq 'Release') { $cases += @('list-save', 'list-load', 'item-load') }
           foreach ($case in $cases) {
             & $app $case

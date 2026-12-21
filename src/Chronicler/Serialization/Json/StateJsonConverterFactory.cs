@@ -8,6 +8,9 @@
 using System;
 using System.Linq.Expressions;
 using System.Reflection;
+#if NET10_0_OR_GREATER
+using System.Runtime.CompilerServices;
+#endif
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -18,15 +21,26 @@ namespace Chronicler.Serialization;
 /// </summary>
 public sealed class StateJsonConverterFactory : JsonConverterFactory
 {
+#if NET10_0_OR_GREATER
+    private const string DynamicCodeRequired =
+        "StateJsonConverterFactory requires dynamic code. Register a closed StateJsonConverter<TRecord, TState> with an explicit factory instead.";
+#endif
+
     /// <summary>Checks whether the type is a candidate for state-backed conversion.</summary>
     /// <param name="typeToConvert">The type to inspect. Null is ineligible.</param>
     /// <returns>True for a concrete class that implements a state-backed interface. Constructor and contract validation occur when creating the converter.</returns>
+    /// <exception cref="NotSupportedException">A concrete class requires discovery and dynamic code is disabled on .NET 10.</exception>
     public override bool CanConvert(Type typeToConvert)
     {
-        return typeToConvert != null
-            && typeToConvert.IsClass
-            && !typeToConvert.IsAbstract
-            && HasStateBackedContract(typeToConvert);
+        if (typeToConvert == null || !typeToConvert.IsClass || typeToConvert.IsAbstract)
+            return false;
+
+#if NET10_0_OR_GREATER
+        // Declining a potential state contract could silently select a different JSON shape.
+        if (!RuntimeFeature.IsDynamicCodeSupported)
+            throw new NotSupportedException(DynamicCodeRequired);
+#endif
+        return HasStateBackedContract(typeToConvert);
     }
 
     /// <summary>Builds a state converter that invokes the record's state constructor.</summary>
@@ -35,8 +49,13 @@ public sealed class StateJsonConverterFactory : JsonConverterFactory
     /// <returns>A converter whose constructor delegate is bound to the record's public state constructor.</returns>
     /// <remarks>Discovers the interface and constructor via reflection and compiles a constructor delegate.</remarks>
     /// <exception cref="InvalidOperationException">The type has zero or multiple state-backed interfaces, or lacks the matching public constructor.</exception>
+    /// <exception cref="NotSupportedException">Dynamic code is disabled on .NET 10.</exception>
     public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
     {
+#if NET10_0_OR_GREATER
+        if (!RuntimeFeature.IsDynamicCodeSupported)
+            throw new NotSupportedException(DynamicCodeRequired);
+#endif
         Type stateType = GetSingleStateType(typeToConvert);
 
         ConstructorInfo constructor = typeToConvert.GetConstructor(new[] { stateType })

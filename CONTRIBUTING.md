@@ -43,18 +43,19 @@ serialize builds with `-m:1`. Use the default package mode for ordinary changes.
 
 ## NativeAOT checks
 
-The core suite starts the [consumer](tests/Consumers/NativeAot) with JSON
-reflection disabled to restore a frozen clock snapshot. For serialization
-changes, also run **Check cold NativeAOT consumers** from the
+The core suite starts the [consumer](tests/Consumers/NativeAot) with dynamic
+code and JSON reflection disabled. It restores a frozen clock snapshot and
+checks that the discovery factory directs callers to a closed converter. For
+serialization changes, also run **Check cold NativeAOT consumers** from the
 [build workflow](.github/workflows/build-and-test.yml) in both configurations.
 
 Publish the consumer project with an explicit runtime identifier (`-r win-x64`
 or `-r linux-x64`) to enable NativeAOT. Each operation runs in its own process
 so a save cannot prime a later load. The standard profile also verifies
 registered lists and arrays, including a generated element used only for load.
-The workflow rejects IL2091 diagnostics owned by Chronicler. Review MemoryPack
-diagnostics separately, since formatter discovery in the dependency can still
-emit warnings even when the registered cases pass.
+The workflow rejects trimming and NativeAOT warnings owned by Chronicler. Review
+MemoryPack diagnostics separately. Formatter discovery in that dependency can
+still emit warnings even when the registered cases pass.
 
 ## Coverage gate
 

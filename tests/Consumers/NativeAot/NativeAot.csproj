@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <PublishAot Condition="'$(RuntimeIdentifier)' != ''">true</PublishAot>
+    <DynamicCodeSupport Condition="'$(RuntimeIdentifier)' == ''">false</DynamicCodeSupport>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <IsPackable>false</IsPackable>

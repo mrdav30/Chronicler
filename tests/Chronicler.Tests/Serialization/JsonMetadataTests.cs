@@ -13,20 +13,22 @@ namespace Chronicler.Tests;
 
 public partial class JsonMetadataTests
 {
-    [Fact]
-    public async Task DefaultContracts_ShouldRestoreClockWithoutJsonReflection()
+    [Theory]
+    [InlineData("load")]
+    [InlineData("factory")]
+    public async Task JsonContracts_ShouldWorkWithoutDynamicCodeOrReflection(string operation)
     {
-        // The reflection switch is fixed at process startup. Run the same fixture as the native build.
+        // The runtime reads both feature switches at process startup.
         var start = new ProcessStartInfo("dotnet")
         {
-            ArgumentList = { Path.Combine(AppContext.BaseDirectory, "NativeAot.dll"), "managed" },
+            ArgumentList = { Path.Combine(AppContext.BaseDirectory, "NativeAot.dll"), operation },
             RedirectStandardError = true,
             UseShellExecute = false
         };
         using var process = Process.Start(start)!;
         string error = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-        process.ExitCode.Should().Be(0, "the reflection-free clock must load successfully. {0}", error);
+        process.ExitCode.Should().Be(0, "{0} must work without dynamic code or JSON reflection. {1}", operation, error);
     }
 
     [Fact]

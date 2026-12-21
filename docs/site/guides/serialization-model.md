@@ -209,9 +209,37 @@ payloads. Pass a `ChronicleContext` after the metadata to supply a link
 registry. A missing contract throws `NotSupportedException` when a value needs
 it. As with ordinary population, earlier assignments may already have run.
 
-For state-backed values, register a closed `StateJsonConverter<TRecord, TState>`
-on the options passed to your generated context and include both types in the
-metadata. The reflection-based factory below requires dynamic code.
+For state-backed values, omit `StateJsonConverterFactory` from NativeAOT
+options. Register a closed converter before creating the generated context and
+include both the record and its state type in the metadata. Here the converter
+keeps the wire property `State` even though the public property is named
+`Count`.
+
+```csharp
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Chronicler;
+using Chronicler.Serialization;
+
+var options = new JsonSerializerOptions();
+options.Converters.Add(new StateJsonConverter<Counter, int>(count => new Counter(count)));
+var metadata = new HostJson(options);
+string json = JsonSerializer.Serialize(new Counter(42), metadata.Counter); // {"State":42}
+
+public sealed record Counter(int Count) : IStateBacked<int>
+{
+    int IStateBacked<int>.State => Count;
+}
+
+[JsonSerializable(typeof(Counter))]
+[JsonSerializable(typeof(int))]
+internal partial class HostJson : JsonSerializerContext { }
+```
+
+On .NET 10 without dynamic code, the discovery factory throws
+`NotSupportedException` when asked to inspect any concrete class, even an
+unrelated type, or to create a converter directly. This prevents a silent
+fallback to a different JSON shape.
 
 ### MemoryPack in the standard package
 
@@ -253,9 +281,9 @@ load.
 
 <xref:Chronicler.IStateBacked`1> covers a separate System.Text.Json integration
 for helper objects that expose one canonical state value. Register
-<xref:Chronicler.Serialization.StateJsonConverterFactory> when each record type
-implements one `IStateBacked<TState>` contract and has a public constructor
-accepting that exact state type:
+<xref:Chronicler.Serialization.StateJsonConverterFactory> on hosts that support
+dynamic code when each record type implements one `IStateBacked<TState>`
+contract and has a public constructor accepting that exact state type.
 
 ```csharp
 var options = new JsonSerializerOptions();
