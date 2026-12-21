@@ -1,5 +1,31 @@
 # Chronicler Migration Guide
 
+## Migrating To v2.1.0
+
+Update `Chronicler.Core` or `Chronicler.Core.Lean` to 2.1.0. Existing
+reflection-enabled JSON calls and `RecordData` schemas can stay unchanged.
+
+### NativeAOT JSON in both packages
+
+The default APIs cover `int`, `long`, `uint`, and `string` without reflection.
+For other values, generate a `JsonSerializerContext` covering every declared
+leaf type in the schema, including nested records’ leaves. Include the clock’s
+numeric types and `string` for link IDs if your schema uses them. Keep the
+naming and converter settings used by existing saves. Set `IncludeFields = true`
+for public fields.
+
+Pass the context to `JsonRecordSerializer.SerializeWithMetadata` and
+`PopulateWithMetadata`. For payload edits, pass the replacement type’s
+`JsonTypeInfo<T>` to `SerializationPayloadEditor.SetJsonValueWithMetadata`.
+
+### NativeAOT MemoryPack in standard Core
+
+Standard Core now requires MemoryPack 1.22.0 or later. Update any older pins.
+Before the first save or load, register generated types and a closed formatter
+for each collection type with `MemoryPackFormatterProvider`. Test loading an
+existing snapshot in a fresh native process before saving. See the
+[NativeAOT examples](site/guides/serialization-model.md#nativeaot).
+
 ## Migrating To v2.0.0
 
 ### Migrating diagnostic index guards
