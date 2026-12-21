@@ -25,7 +25,7 @@ internal sealed partial class MemoryPackRecordEnvelope
     // Enter this type first so generated formatter registration finishes before provider lookup.
     internal static MemoryPackRecordEnvelope? Deserialize(ReadOnlySpan<byte> data)
     {
-        return MemoryPackSerializer.Deserialize<MemoryPackRecordEnvelope>(data);
+        return MemoryPackRecordSerializer.ReadValue<MemoryPackRecordEnvelope>(data);
     }
 
     internal static MemoryPackRecordEnvelope FromEntries(OrderedStringMap<byte[]?> entries)

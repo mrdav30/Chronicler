@@ -215,20 +215,39 @@ metadata. The reflection-based factory below requires dynamic code.
 
 ### MemoryPack in the standard package
 
-Register each closed collection formatter at startup before the first save
-**or** load. For a leaf declared as `List<int>`, use this registration in the
-host.
+Register formatters in the host at startup, before the first save **or** load.
+For example, a .NET 10 host recording `List<int>`, an array of a plain value
+type and an array of generated objects can use these registrations.
 
 ```csharp
 using MemoryPack;
 using MemoryPack.Formatters;
 
 MemoryPackFormatterProvider.Register(new ListFormatter<int>());
+MemoryPackFormatterProvider.Register(new ArrayFormatter<Unit>());
+MemoryPackFormatterProvider.Register<Item>();
+
+public readonly record struct Unit(long Bits);
+
+[MemoryPackable]
+public sealed partial class Item
+{
+    public string Name { get; set; } = string.Empty;
+}
 ```
 
-A different element type or an array needs its own formatter. Automatic
-discovery can fail after trimming. Check each supported shape in a freshly
-started native application, including loading a snapshot before any save.
+The generated registration for `Item` also registers `Item[]`. For `List<Item>`,
+register `new ListFormatter<Item>()` as well. Supply a closed formatter for each
+collection shape even if the collection can be empty. Automatic discovery can
+fail after trimming. Test loading frozen bytes in a fresh native application
+without relying on a prior save or on constructing an element first.
+
+During load, Chronicler gives each MemoryPack entry its own reference table. A
+child can decode a separate payload during restoration without losing shared
+references in its enclosing entry. Use
+[stable links](#runtime-owned-or-external-links) for references shared across
+recorded entries. A recorded collection replaces the previous leaf on successful
+load.
 
 ## State-backed JSON types
 

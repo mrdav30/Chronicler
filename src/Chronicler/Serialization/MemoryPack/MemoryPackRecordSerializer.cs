@@ -10,6 +10,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using MemoryPack;
 
 namespace Chronicler.Serialization;
@@ -91,6 +93,24 @@ public static class MemoryPackRecordSerializer
         var chronicler = new MemoryPackRecordReader(data, context);
         target.RecordData(chronicler);
         context.ResolveDeferredLinks();
+    }
+
+    internal static T? ReadValue<T>(ReadOnlySpan<byte> data)
+    {
+        // Serialize<T> writes reference-free values as raw bytes, bypassing registered formatters.
+        if (!RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+        {
+            int size = Unsafe.SizeOf<T>();
+            if (data.Length < size)
+                MemoryPackSerializationException.ThrowInvalidRange(size, data.Length);
+
+            return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(data));
+        }
+
+        // A nested deserialize in a formatter must not reset the outer reader's reference IDs.
+        using var state = MemoryPackReaderOptionalStatePool.Rent(MemoryPackSerializerOptions.Default);
+        using var reader = new MemoryPackReader(data, state);
+        return reader.ReadValue<T>();
     }
 
     private sealed class MemoryPackRecordWriter : IChronicler
@@ -195,7 +215,7 @@ public static class MemoryPackRecordSerializer
                 return;
             }
 
-            T? loadedValue = MemoryPackSerializer.Deserialize<T>(entry);
+            T? loadedValue = ReadValue<T>(entry);
             if (loadedValue is null)
             {
                 value = defaultValue!;
@@ -280,7 +300,7 @@ public static class MemoryPackRecordSerializer
                 return false;
             }
 
-            id = MemoryPackSerializer.Deserialize<string>(entry);
+            id = ReadValue<string>(entry);
             return id != null;
         }
 

@@ -69,7 +69,15 @@ internal static partial class Program
 #if !CHRONICLER_DISABLE_MEMORYPACK
             case "list-save":
             case "list-load":
-                CheckRegisteredList(operation == "list-save");
+                CheckRegisteredCollections(operation == "list-save");
+                break;
+
+            case "item-load":
+                // Never construct or serialize Item here. A writer can hide missing reader metadata.
+                MemoryPackFormatterProvider.Register<Item>();
+                var items = Restore<Item[]>("AQEBAQAAAP7///8BAAAAdhAAAAABAAAAAfz///8DAAAAQWRh");
+                if (items is not [{ Name: "Ada" }])
+                    throw new InvalidOperationException("Generated array restore failed.");
                 break;
 #endif
 
@@ -105,23 +113,56 @@ internal static partial class Program
     }
 
 #if !CHRONICLER_DISABLE_MEMORYPACK
-    private static void CheckRegisteredList(bool save)
+    private static void CheckRegisteredCollections(bool save)
     {
         MemoryPackFormatterProvider.Register(new ListFormatter<int>());
-        const string listFixture = "AQEBAQAAAP7///8BAAAAdggAAAABAAAAKgAAAA==";
-        var list = new Record<List<int>>();
+        MemoryPackFormatterProvider.Register(new ListFormatter<Unit>());
+        MemoryPackFormatterProvider.Register(new ArrayFormatter<Unit>());
+
+        const string raw = "AQEBAQAAAP7///8BAAAAdggAAAAqAAAAAAAAAA==";
+        const string ints = "AQEBAQAAAP7///8BAAAAdggAAAABAAAAKgAAAA==";
+        const string units = "AQEBAQAAAP7///8BAAAAdgwAAAABAAAAKgAAAAAAAAA=";
+        const string empty = "AQEBAQAAAP7///8BAAAAdgQAAAAAAAAA";
         if (save)
         {
-            list.Value = [42];
-            if (Convert.ToBase64String(MemoryPackRecordSerializer.Serialize(list)) != listFixture)
-                throw new InvalidOperationException("List bytes changed.");
+            CheckBytes(new Unit(42), raw);
+            CheckBytes<List<int>>([42], ints);
+            CheckBytes<List<Unit>>([new Unit(42)], units);
+            CheckBytes<Unit[]>([new Unit(42)], units);
+            CheckBytes<List<int>>([], empty);
+            CheckBytes<Unit[]>([], empty);
+            return;
         }
-        else
-        {
-            MemoryPackRecordSerializer.Populate(list, Convert.FromBase64String(listFixture));
-            if (list.Value is not [42])
-                throw new InvalidOperationException("Registered list restore failed.");
-        }
+
+        if (Restore<Unit>(raw).Bits != 42 ||
+            Restore<List<int>>(ints) is not [42] ||
+            Restore<List<Unit>>(units) is not [{ Bits: 42 }] ||
+            Restore<Unit[]>(units) is not [{ Bits: 42 }] ||
+            Restore<List<int>>(empty) is not [] ||
+            Restore<Unit[]>(empty) is not [])
+            throw new InvalidOperationException("MemoryPack value restore failed.");
+    }
+
+    private static void CheckBytes<T>(T value, string expected)
+    {
+        byte[] bytes = MemoryPackRecordSerializer.Serialize(new Record<T> { Value = value });
+        if (Convert.ToBase64String(bytes) != expected)
+            throw new InvalidOperationException($"Wire format changed for {typeof(T)}.");
+    }
+
+    private static T Restore<T>(string fixture)
+    {
+        var record = new Record<T>();
+        MemoryPackRecordSerializer.Populate(record, Convert.FromBase64String(fixture));
+        return record.Value;
+    }
+
+    private readonly record struct Unit(long Bits);
+
+    [MemoryPackable]
+    private sealed partial class Item
+    {
+        public string Name { get; set; } = string.Empty;
     }
 #endif
 

@@ -50,8 +50,11 @@ changes, also run **Check cold NativeAOT consumers** from the
 
 Publish the consumer project with an explicit runtime identifier (`-r win-x64`
 or `-r linux-x64`) to enable NativeAOT. Each operation runs in its own process
-so a save cannot prime a later load. The standard profile also verifies an
-explicitly registered MemoryPack list.
+so a save cannot prime a later load. The standard profile also verifies
+registered lists and arrays, including a generated element used only for load.
+The workflow rejects IL2091 diagnostics owned by Chronicler. Review MemoryPack
+diagnostics separately, since formatter discovery in the dependency can still
+emit warnings even when the registered cases pass.
 
 ## Coverage gate
 
