@@ -20,20 +20,17 @@ internal sealed partial class MemoryPackRecordEnvelope
     /// <summary>
     /// Serialized payloads keyed by record name.
     /// </summary>
-    public MemoryPackRecordEntryTable? Entries { get; set; } = new();
+    public MemoryPackRecordEntryTable? Entries { get; set; }
+
+    public MemoryPackRecordEnvelope() => Entries = new();
+
+    [MemoryPackConstructor]
+    public MemoryPackRecordEnvelope(MemoryPackRecordEntryTable? entries) => Entries = entries;
 
     // Enter this type first so generated formatter registration finishes before provider lookup.
     internal static MemoryPackRecordEnvelope? Deserialize(ReadOnlySpan<byte> data)
     {
         return MemoryPackRecordSerializer.ReadValue<MemoryPackRecordEnvelope>(data);
-    }
-
-    internal static MemoryPackRecordEnvelope FromEntries(OrderedStringMap<byte[]?> entries)
-    {
-        return new MemoryPackRecordEnvelope
-        {
-            Entries = new MemoryPackRecordEntryTable(entries)
-        };
     }
 
     internal OrderedStringMap<byte[]?> ToEntryMap()

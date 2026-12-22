@@ -122,7 +122,7 @@ public static class SerializationPayloadEditor
 
         MemoryPackRecordEnvelope envelope = ReadEnvelope(data);
         RemoveMemoryPackEntry(envelope, path, 0);
-        return MemoryPackSerializer.Serialize(envelope);
+        return MemoryPackRecordSerializer.WriteValue(envelope);
     }
 
     /// <summary>Adds or replaces a recorded MemoryPack entry.</summary>
@@ -140,8 +140,8 @@ public static class SerializationPayloadEditor
             throw new ArgumentException("A MemoryPack entry path is required.", nameof(path));
 
         MemoryPackRecordEnvelope envelope = ReadEnvelope(data);
-        SetMemoryPackValue(envelope, path, 0, MemoryPackSerializer.Serialize(value));
-        return MemoryPackSerializer.Serialize(envelope);
+        SetMemoryPackValue(envelope, path, 0, MemoryPackRecordSerializer.WriteValue(value));
+        return MemoryPackRecordSerializer.WriteValue(envelope);
     }
 
     private static MemoryPackRecordEnvelope ReadEnvelope(byte[] data)
@@ -167,7 +167,7 @@ public static class SerializationPayloadEditor
 
         MemoryPackRecordEnvelope nestedEnvelope = ReadEnvelope(nestedData);
         RemoveMemoryPackEntry(nestedEnvelope, path, depth + 1);
-        envelope.SetEntry(path[depth], MemoryPackSerializer.Serialize(nestedEnvelope));
+        envelope.SetEntry(path[depth], MemoryPackRecordSerializer.WriteValue(nestedEnvelope));
     }
 
     private static void SetMemoryPackValue(
@@ -191,7 +191,7 @@ public static class SerializationPayloadEditor
 
         MemoryPackRecordEnvelope nestedEnvelope = ReadEnvelope(nestedData);
         SetMemoryPackValue(nestedEnvelope, path, depth + 1, serializedValue);
-        envelope.SetEntry(path[depth], MemoryPackSerializer.Serialize(nestedEnvelope));
+        envelope.SetEntry(path[depth], MemoryPackRecordSerializer.WriteValue(nestedEnvelope));
     }
 
     #endregion

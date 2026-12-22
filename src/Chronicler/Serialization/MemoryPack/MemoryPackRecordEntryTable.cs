@@ -25,17 +25,9 @@ internal sealed partial class MemoryPackRecordEntryTable
         _entries = new OrderedStringMap<byte[]?>(8, StringComparer.Ordinal);
     }
 
-    internal MemoryPackRecordEntryTable(OrderedStringMap<byte[]?> entries)
-    {
-        _entries = entries;
-    }
-
     [MemoryPackConstructor]
     public MemoryPackRecordEntryTable(MemoryPackRecordEntryTableState state)
-        : this()
-    {
-        LoadState(state);
-    }
+        => _entries = CreateEntries(state);
 
     /// <summary>
     /// Gets or sets the serializable table state.
@@ -43,17 +35,8 @@ internal sealed partial class MemoryPackRecordEntryTable
     [MemoryPackInclude]
     public MemoryPackRecordEntryTableState State
     {
-        get
-        {
-            var items = new KeyValuePair<string, byte[]?>[_entries.Count];
-            int index = 0;
-
-            foreach (KeyValuePair<string, byte[]?> entry in _entries)
-                items[index++] = entry;
-
-            return new MemoryPackRecordEntryTableState(items);
-        }
-        internal set => LoadState(value);
+        get => new(_entries.ToArray());
+        internal set => _entries = CreateEntries(value);
     }
 
     internal byte[]? this[string name]
@@ -81,7 +64,7 @@ internal sealed partial class MemoryPackRecordEntryTable
         return _entries.TryGetValue(name, out payload);
     }
 
-    private void LoadState(MemoryPackRecordEntryTableState state)
+    private static OrderedStringMap<byte[]?> CreateEntries(MemoryPackRecordEntryTableState state)
     {
         KeyValuePair<string, byte[]?>[]? items = state.Items;
         int capacity = items?.Length ?? 8;
@@ -93,7 +76,7 @@ internal sealed partial class MemoryPackRecordEntryTable
                 entries[item.Key] = item.Value;
         }
 
-        _entries = entries;
+        return entries;
     }
 }
 #endif

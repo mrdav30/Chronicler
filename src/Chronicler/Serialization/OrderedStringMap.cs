@@ -55,6 +55,8 @@ internal sealed class OrderedStringMap<TValue> : IEnumerable<KeyValuePair<string
         return true;
     }
 
+    public KeyValuePair<string, TValue>[] ToArray() => _entries.ToArray();
+
     public IEnumerator<KeyValuePair<string, TValue>> GetEnumerator()
     {
         return _entries.GetEnumerator();

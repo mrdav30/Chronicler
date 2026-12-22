@@ -30,11 +30,15 @@ public sealed class OrderedStringMapTests
         indexer.SetValue(map, 2, new object[] { "Second" });
         indexer.SetValue(map, 3, new object[] { "Third" });
         indexer.SetValue(map, 20, new object[] { "SECOND" });
-        ((IEnumerable<KeyValuePair<string, int>>)map).Should().Equal(
+        var expectedOrder = new[]
+        {
             new KeyValuePair<string, int>("First", 1),
             new KeyValuePair<string, int>("Second", 20),
-            new KeyValuePair<string, int>("Third", 3));
+            new KeyValuePair<string, int>("Third", 3)
+        };
+        ((IEnumerable<KeyValuePair<string, int>>)map).Should().Equal(expectedOrder);
 
+        var snapshot = (KeyValuePair<string, int>[])mapType.GetMethod("ToArray")!.Invoke(map, null)!;
         remove.Invoke(map, new object[] { "First" }).Should().Be(true);
         remove.Invoke(map, new object[] { "First" }).Should().Be(false);
         object?[] missing = { "First", null };
@@ -45,6 +49,7 @@ public sealed class OrderedStringMapTests
         remaining[1].Should().Be(3);
 
         indexer.SetValue(map, 4, new object[] { "Fourth" });
+        snapshot.Should().Equal(expectedOrder);
         mapType.GetProperty("Count")!.GetValue(map).Should().Be(3);
         IEnumerator enumerator = ((IEnumerable)map).GetEnumerator();
         foreach (var expected in new[]

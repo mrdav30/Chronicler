@@ -13,6 +13,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using MemoryPack;
+using MemoryPack.Internal;
 
 namespace Chronicler.Serialization;
 
@@ -22,7 +23,13 @@ namespace Chronicler.Serialization;
 /// <remarks>Each call made without a session context creates one with an empty link registry.</remarks>
 public static class MemoryPackRecordSerializer
 {
-    private static readonly byte[] EmptyRecordBytes = MemoryPackSerializer.Serialize(new MemoryPackRecordEnvelope());
+    [ThreadStatic]
+    private static ReusableLinkedArrayBufferWriter? _buffer;
+
+    [ThreadStatic]
+    private static bool _writing;
+
+    private static readonly byte[] EmptyRecordBytes = WriteValue(new MemoryPackRecordEnvelope());
 
     /// <inheritdoc cref="Serialize(IRecordable, ChronicleContext)"/>
     public static byte[] Serialize(IRecordable target)
@@ -95,9 +102,41 @@ public static class MemoryPackRecordSerializer
         context.ResolveDeferredLinks();
     }
 
+    internal static byte[] WriteValue<T>(T value)
+    {
+        // Match ReadValue's raw scalar contract. Arrays must use their registered formatter.
+        if (!RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+        {
+            var bytes = new byte[Unsafe.SizeOf<T>()];
+            Unsafe.WriteUnaligned(ref bytes[0], value);
+            return bytes;
+        }
+
+        // A formatter can start another save. Each active writer needs its own buffer and reference IDs.
+        using var state = MemoryPackWriterOptionalStatePool.Rent(MemoryPackSerializerOptions.Default);
+        bool nested = _writing;
+        var buffer = nested
+            ? ReusableLinkedArrayBufferWriterPool.Rent()
+            : _buffer ??= new ReusableLinkedArrayBufferWriter(useFirstBuffer: true, pinned: false);
+        _writing = true;
+        try
+        {
+            var writer = new MemoryPackWriter<ReusableLinkedArrayBufferWriter>(ref buffer, state);
+            MemoryPackSerializer.Serialize(ref writer, value);
+            return buffer.ToArrayAndReset();
+        }
+        finally
+        {
+            _writing = nested;
+            if (nested)
+                ReusableLinkedArrayBufferWriterPool.Return(buffer);
+            else
+                buffer.Reset();
+        }
+    }
+
     internal static T? ReadValue<T>(ReadOnlySpan<byte> data)
     {
-        // Serialize<T> writes reference-free values as raw bytes, bypassing registered formatters.
         if (!RuntimeHelpers.IsReferenceOrContainsReferences<T>())
         {
             int size = Unsafe.SizeOf<T>();
@@ -115,7 +154,7 @@ public static class MemoryPackRecordSerializer
 
     private sealed class MemoryPackRecordWriter : IChronicler
     {
-        private readonly OrderedStringMap<byte[]?> _entries = new(8, StringComparer.Ordinal);
+        private readonly MemoryPackRecordEntryTable _entries = new();
 
         public MemoryPackRecordWriter(ChronicleContext context)
         {
@@ -131,7 +170,7 @@ public static class MemoryPackRecordSerializer
             if (value is null || EqualityComparer<T>.Default.Equals(value, defaultValue!))
                 return;
 
-            _entries[name] = MemoryPackSerializer.Serialize(value);
+            _entries[name] = WriteValue(value);
         }
 
         public void LookDeep<T>(ref T value, string name) where T : class, IRecordable
@@ -180,12 +219,12 @@ public static class MemoryPackRecordSerializer
                     $"Unable to save link '{name}' of type {typeof(T).Name} because no stable id could be produced{FormatSlot(slot)}.");
             }
 
-            _entries[name] = MemoryPackSerializer.Serialize(id);
+            _entries[name] = WriteValue(id);
         }
 
         public byte[] ToArray()
         {
-            return MemoryPackSerializer.Serialize(MemoryPackRecordEnvelope.FromEntries(_entries));
+            return WriteValue(new MemoryPackRecordEnvelope(_entries));
         }
     }
 

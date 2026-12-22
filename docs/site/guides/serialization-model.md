@@ -156,15 +156,26 @@ parsing errors are transport-specific.
 
 ### Saving MemoryPack values safely
 
-Prepare any separate binary payloads **before** starting a save. Starting a
-second MemoryPack save on the same thread inside a formatter or serialization
-callback can corrupt the outer payload, even if both saves return successfully.
-Use `LookDeep` for owned records that belong to the same schema.
+Chronicler isolates each active MemoryPack write, including edits. A formatter
+can save a separate record without overwriting the enclosing payload or losing
+shared references within it. Use `LookDeep` for owned records in the same
+schema. When both writes call MemoryPack 1.22.0 directly, prepare the inner
+payload before starting the outer save. Those calls share MemoryPack's own
+writer.
 
-For a one-dimensional array of unmanaged structs recorded with `LookValue`, use
-MemoryPack's built-in `ArrayFormatter<T>`. A custom array formatter that changes
-the encoding can be bypassed on write and still run on read. To use a different
-encoding, record a separate, explicitly versioned representation.
+`LookValue` and `SetMemoryPackValue` use the registered array formatter, even
+for arrays of unmanaged structs. Register the same formatter before the first
+save or load in every host. The built-in array encoding is unchanged.
+Reference-free scalar values still use their raw representation.
+
+**Migrating older saves with custom array encodings.** Earlier writers could
+bypass a custom formatter and write raw array bytes. Check the original writer
+and a known fixture before migrating. For a raw save, load it in a separate
+process using the built-in `ArrayFormatter<T>` and export the values. Then save
+those values in a host using the intended custom formatter. For an already
+encoded save, keep the matching custom formatter. Record the encoding in your
+save version. The two formats can have the same length and both can decode
+successfully with different values.
 
 ## NativeAOT
 
