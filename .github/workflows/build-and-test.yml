@@ -87,7 +87,9 @@ jobs:
           }
 
           $cases = @('save', 'load', 'edit', 'factory', 'host-save', 'host-load')
-          if ('${{ matrix.configuration }}' -eq 'Release') { $cases += @('list-save', 'list-load', 'item-load') }
+          if ('${{ matrix.configuration }}' -eq 'Release') {
+            $cases += @('list-save', 'list-load', 'item-load', 'nested-save', 'nested-load', 'array-edit')
+          }
           foreach ($case in $cases) {
             & $app $case
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

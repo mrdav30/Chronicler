@@ -79,6 +79,19 @@ internal static partial class Program
                 CheckRegisteredCollections(operation == "list-save");
                 break;
 
+            case "nested-save":
+            case "nested-load":
+                CheckNestedRecords(operation == "nested-save");
+                break;
+
+            case "array-edit":
+                MemoryPackFormatterProvider.Register(new EncodedArrayFormatter());
+                byte[] edited = SerializationPayloadEditor.SetMemoryPackValue(
+                    Convert.FromBase64String(EmptyArray), new Encoded[] { new(33) }, "v");
+                if (Convert.ToBase64String(edited) != EncodedArray)
+                    throw new InvalidOperationException("Edit bypassed the registered array formatter.");
+                break;
+
             case "item-load":
                 // Never construct or serialize Item here. A writer can hide missing reader metadata.
                 MemoryPackFormatterProvider.Register<Item>();
@@ -130,6 +143,10 @@ internal static partial class Program
     }
 
 #if !CHRONICLER_DISABLE_MEMORYPACK
+    private const string EmptyArray = "AQEBAQAAAP7///8BAAAAdgQAAAAAAAAA";
+    // Same wire fixture as MemoryPackArrayTests. The formatter encodes 33 as 32.
+    private const string EncodedArray = "AQEBAQAAAP7///8BAAAAdggAAAABAAAAIAAAAA==";
+
     private static void CheckRegisteredCollections(bool save)
     {
         MemoryPackFormatterProvider.Register(new ListFormatter<int>());
@@ -139,15 +156,14 @@ internal static partial class Program
         const string raw = "AQEBAQAAAP7///8BAAAAdggAAAAqAAAAAAAAAA==";
         const string ints = "AQEBAQAAAP7///8BAAAAdggAAAABAAAAKgAAAA==";
         const string units = "AQEBAQAAAP7///8BAAAAdgwAAAABAAAAKgAAAAAAAAA=";
-        const string empty = "AQEBAQAAAP7///8BAAAAdgQAAAAAAAAA";
         if (save)
         {
             CheckBytes(new Unit(42), raw);
             CheckBytes<List<int>>([42], ints);
             CheckBytes<List<Unit>>([new Unit(42)], units);
             CheckBytes<Unit[]>([new Unit(42)], units);
-            CheckBytes<List<int>>([], empty);
-            CheckBytes<Unit[]>([], empty);
+            CheckBytes<List<int>>([], EmptyArray);
+            CheckBytes<Unit[]>([], EmptyArray);
             return;
         }
 
@@ -155,9 +171,28 @@ internal static partial class Program
             Restore<List<int>>(ints) is not [42] ||
             Restore<List<Unit>>(units) is not [{ Bits: 42 }] ||
             Restore<Unit[]>(units) is not [{ Bits: 42 }] ||
-            Restore<List<int>>(empty) is not [] ||
-            Restore<Unit[]>(empty) is not [])
+            Restore<List<int>>(EmptyArray) is not [] ||
+            Restore<Unit[]>(EmptyArray) is not [])
             throw new InvalidOperationException("MemoryPack value restore failed.");
+    }
+
+    private static void CheckNestedRecords(bool save)
+    {
+        MemoryPackFormatterProvider.Register<Child>();
+        MemoryPackFormatterProvider.Register(new EncodedArrayFormatter());
+        const string pair = "AQEBAQAAAP7///8BAAAAdg0AAAACAAAAAQQAKgAAAPoA";
+        if (save)
+        {
+            var child = new Child { Key = 42 };
+            CheckBytes<Child[]>([child, child], pair);
+            if (Convert.ToBase64String(child.Saved) != EncodedArray)
+                throw new InvalidOperationException("Nested array save changed.");
+            return;
+        }
+
+        var children = Restore<Child[]>(pair);
+        if (children is not [{ Key: 42, Loaded: [{ Value: 33 }] }, _] || !ReferenceEquals(children[0], children[1]))
+            throw new InvalidOperationException("Nested restore lost the array value or shared reference.");
     }
 
     private static void CheckBytes<T>(T value, string expected)
@@ -175,6 +210,46 @@ internal static partial class Program
     }
 
     private readonly record struct Unit(long Bits);
+
+    [MemoryPackable(GenerateType.CircularReference)]
+    private sealed partial class Child
+    {
+        [MemoryPackOrder(0)]
+        public int Key { get; set; }
+
+        [MemoryPackIgnore]
+        public byte[] Saved { get; private set; } = [];
+
+        [MemoryPackIgnore]
+        public Encoded[] Loaded { get; private set; } = [];
+
+        // Re-enter Chronicler before the outer array processes the second reference.
+        [MemoryPackOnSerialized]
+        private void Save() => Saved = MemoryPackRecordSerializer.Serialize(new Record<Encoded[]> { Value = [new(33)] });
+
+        [MemoryPackOnDeserialized]
+        private void Load() => Loaded = Restore<Encoded[]>(EncodedArray);
+    }
+
+    private readonly record struct Encoded(int Value);
+
+    private sealed class EncodedArrayFormatter : MemoryPackFormatter<Encoded[]>
+    {
+        public override void Serialize<TBufferWriter>(ref MemoryPackWriter<TBufferWriter> writer, scoped ref Encoded[]? value)
+        {
+            if (value is not [var item])
+                throw new InvalidOperationException("Expected one array element.");
+            writer.WriteCollectionHeader(1);
+            writer.WriteUnmanaged(item.Value ^ 1);
+        }
+
+        public override void Deserialize(ref MemoryPackReader reader, scoped ref Encoded[]? value)
+        {
+            if (!reader.TryReadCollectionHeader(out int count) || count != 1)
+                throw new InvalidOperationException("Expected one array element.");
+            value = [new Encoded(reader.ReadUnmanaged<int>() ^ 1)];
+        }
+    }
 
     [MemoryPackable]
     private sealed partial class Item

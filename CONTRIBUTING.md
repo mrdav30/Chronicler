@@ -53,6 +53,12 @@ Publish the consumer project with an explicit runtime identifier (`-r win-x64`
 or `-r linux-x64`) to enable NativeAOT. Each operation runs in its own process
 so a save cannot prime a later load. The standard profile also verifies
 registered lists and arrays, including a generated element used only for load.
+Run `nested-save` and `nested-load` separately to check that a MemoryPack
+callback can save or load a second record without losing the outer record's
+shared reference. The nested record and `array-edit` use the same frozen bytes
+as the managed custom array test. Run both suites because JIT and NativeAOT can
+select different formatters for unmanaged arrays.
+
 The workflow rejects trimming and NativeAOT warnings owned by Chronicler. Review
 MemoryPack diagnostics separately. Formatter discovery in that dependency can
 still emit warnings even when the registered cases pass.
