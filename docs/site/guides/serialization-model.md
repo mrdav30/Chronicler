@@ -154,6 +154,18 @@ the same <xref:Chronicler.IChronicler> contract. They both:
 Read each payload with the serializer that wrote it. Format, leaf codecs, and
 parsing errors are transport-specific.
 
+### Saving MemoryPack values safely
+
+Prepare any separate binary payloads **before** starting a save. Starting a
+second MemoryPack save on the same thread inside a formatter or serialization
+callback can corrupt the outer payload, even if both saves return successfully.
+Use `LookDeep` for owned records that belong to the same schema.
+
+For a one-dimensional array of unmanaged structs recorded with `LookValue`, use
+MemoryPack's built-in `ArrayFormatter<T>`. A custom array formatter that changes
+the encoding can be bypassed on write and still run on read. To use a different
+encoding, record a separate, explicitly versioned representation.
+
 ## NativeAOT
 
 ### JSON in both packages
@@ -267,8 +279,10 @@ public sealed partial class Item
 The generated registration for `Item` also registers `Item[]`. For `List<Item>`,
 register `new ListFormatter<Item>()` as well. Supply a closed formatter for each
 collection shape even if the collection can be empty. Automatic discovery can
-fail after trimming. Test loading frozen bytes in a fresh native application
-without relying on a prior save or on constructing an element first.
+fail after trimming. Explicit registration can still leave NativeAOT warnings
+from MemoryPack's fallback code. Test loading frozen bytes in a fresh native
+process with the registrations you ship, before saving or constructing an
+element.
 
 During load, Chronicler gives each MemoryPack entry its own reference table. A
 child can decode a separate payload during restoration without losing shared
