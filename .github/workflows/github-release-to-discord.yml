@@ -60,7 +60,8 @@ jobs:
               body: JSON.stringify({
                 username: 'Chronicler Releases',
                 avatar_url: 'https://raw.githubusercontent.com/mrdav30/Chronicler/main/icon.png',
-                allowed_mentions: { parse: [] },
+                content: '||@everyone||',
+                allowed_mentions: { parse: ['everyone'] },
                 embeds: [{
                   title: (release.name?.trim() || release.tag_name).slice(0, 256).toWellFormed(),
                   url: release.html_url,
